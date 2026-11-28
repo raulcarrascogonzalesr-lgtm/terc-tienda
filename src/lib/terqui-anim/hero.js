@@ -232,9 +232,9 @@ export function startHero(root, opts) {
     const pr = b.querySelector('[data-k="price"]');
     pr.classList.toggle("hx-sale", p.deal === "oferta");
     if (p.deal === "oferta") {
-      pr.innerHTML = `<div class="hx-main"><div class="hx-amt">${clp(p.price)}</div><div class="hx-was">Antes <s>${clp(p.before)}</s> · ahorras ${clp(p.before - p.price)}</div></div><div class="hx-pct">Oferta<br>−${pct(p)}%</div>`;
+      pr.innerHTML = `<div class="hx-main"><div class="hx-amt">${clp(p.price)}</div><div class="hx-was">Antes <s>${clp(p.before)}</s></div></div><div class="hx-pct">Oferta<br>−${pct(p)}%</div>`;
     } else if (p.deal === "nuevo") {
-      pr.innerHTML = `<div class="hx-main"><div class="hx-amt">${clp(p.price)}</div><div class="hx-was">Uno nuevo: <s>${clp(p.before)}</s> · ahorras ${clp(p.before - p.price)}</div></div><div class="hx-pct">−${pct(p)}%<br>vs. nuevo</div>`;
+      pr.innerHTML = `<div class="hx-main"><div class="hx-amt">${clp(p.price)}</div><div class="hx-was">Uno nuevo: <s>${clp(p.before)}</s></div></div><div class="hx-pct">−${pct(p)}%<br>vs. nuevo</div>`;
     } else {
       pr.innerHTML = `<div class="hx-main"><div class="hx-amt">${clp(p.price)}</div><div class="hx-was">IVA incluido · ${p.warranty} meses de garantía</div></div>`;
     }

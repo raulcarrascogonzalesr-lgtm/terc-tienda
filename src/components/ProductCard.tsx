@@ -74,7 +74,7 @@ export function ProductCard({ product }: { product: Product }) {
           )}
           {(sale ?? vsNew) && (
             <p className={`text-xs font-semibold ${sale ? "text-sale" : "text-pine-700"}`}>
-              Ahorras {formatCLP((sale ?? vsNew)!.amount)}
+              {sale ? `${sale.percent}% de descuento` : `${vsNew!.percent}% menos que uno nuevo`}
             </p>
           )}
           <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
