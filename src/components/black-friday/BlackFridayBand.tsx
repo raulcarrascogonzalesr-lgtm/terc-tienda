@@ -50,7 +50,7 @@ export function BlackFridayDeal({ product }: { product: Product }) {
           {formatCLP(product.price)}
         </p>
         <p className="mt-1 inline-block rounded-md bg-sale px-1.5 py-0.5 text-[11px] font-bold text-white">
-          Ahorras {formatCLP(sale.amount)}
+          −{sale.percent}% de descuento
         </p>
       </div>
     </Link>

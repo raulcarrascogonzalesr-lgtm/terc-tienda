@@ -164,7 +164,7 @@ export default async function ProductPage({ params }: Props) {
               </p>
               {deal && (
                 <span className={`rounded-full px-3 py-1.5 text-[13px] font-extrabold text-white ${sale ? "bg-sale" : "bg-pine-700"}`}>
-                  Ahorras {formatCLP(deal.amount)}
+                  {sale ? `−${deal.percent}% de descuento` : `${deal.percent}% menos que uno nuevo`}
                 </span>
               )}
             </div>
@@ -352,7 +352,7 @@ export default async function ProductPage({ params }: Props) {
           <ProductDocs text={product.documents} />
         </div>
       </div>
-      <StickyBuyBar product={product} note={deal ? `Ahorras ${formatCLP(deal.amount)}` : null} />
+      <StickyBuyBar product={product} note={deal ? (sale ? `−${deal.percent}% de descuento` : `${deal.percent}% menos que uno nuevo`) : null} />
     </div>
   );
 }

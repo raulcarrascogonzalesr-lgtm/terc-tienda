@@ -126,7 +126,7 @@ export function EnergyProduct({ product }: { product: Product }) {
                 {formatCLP(product.price)}
               </p>
               {sale && (
-                <span className="rounded-full bg-sale px-3 py-1.5 text-[13px] font-extrabold text-white">Ahorras {formatCLP(sale.amount)}</span>
+                <span className="rounded-full bg-sale px-3 py-1.5 text-[13px] font-extrabold text-white">−{sale.percent}% de descuento</span>
               )}
             </div>
             <p className="text-[13px] text-muted">
