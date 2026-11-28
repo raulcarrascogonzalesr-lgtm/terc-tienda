@@ -131,6 +131,8 @@ function energyAvailabilityDate(): string {
   return `${d.toISOString().slice(0, 10)}T12:00-03:00`;
 }
 
+const LOW_STOCK = 5;
+
 // Computadores: a Google va el precio con tarjeta (otros medios de pago), que es el que cualquiera
 // puede pagar; el de transferencia es un descuento por medio de pago (Raúl, 26-11-2026).
 function item(product: Product, margin: number | undefined): string {
@@ -182,6 +184,8 @@ function item(product: Product, margin: number | undefined): string {
     tag("custom_label_1", KIND_LABEL[specs.kind]),
     tag("custom_label_2", "computadores"),
     tag("custom_label_3", priceRange(product.price)),
+    // Pocas unidades (menos de 5 en la tienda): la campaña de Computadores las excluye (Raúl, 28-11-2026).
+    tag("custom_label_4", product.stock < LOW_STOCK ? "stock-bajo" : "stock-ok"),
   ];
   if (product.compare_price && product.compare_price > product.price) {
     lines.push(tag("price", `${cardPrice(product.compare_price!)} CLP`), tag("sale_price", `${cardPrice(product.price)} CLP`));
