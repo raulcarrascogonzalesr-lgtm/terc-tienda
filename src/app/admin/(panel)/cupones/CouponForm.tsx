@@ -2,14 +2,21 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { saveCoupon } from "../actions";
+import { ShareLink } from "./ShareLink";
 
-export function CouponForm({ products }: { products: { id: string; name: string; price: string }[] }) {
+export function CouponForm({
+  products,
+  defaultProductId = "",
+}: {
+  products: { id: string; name: string; price: string }[];
+  defaultProductId?: string;
+}) {
   const [state, action, pending] = useActionState(saveCoupon, null);
   const form = useRef<HTMLFormElement>(null);
   const submitted = useRef(false);
 
   useEffect(() => {
-    if (submitted.current && !pending && !state) form.current?.reset();
+    if (submitted.current && !pending && state?.created) form.current?.reset();
     if (pending) submitted.current = true;
   }, [pending, state]);
 
@@ -17,7 +24,7 @@ export function CouponForm({ products }: { products: { id: string; name: string;
     <form ref={form} action={action} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
       <label className="space-y-1 sm:col-span-2">
         <span className="text-sm font-medium">Para qué equipo</span>
-        <select name="product_id" required className="input" defaultValue="">
+        <select name="product_id" required className="input" defaultValue={defaultProductId}>
           <option value="" disabled>
             Elige el equipo
           </option>
@@ -64,6 +71,16 @@ export function CouponForm({ products }: { products: { id: string; name: string;
       </button>
       {state?.error && (
         <p className="text-sm text-[#b3362a] sm:col-span-2 lg:col-span-4">{state.error}</p>
+      )}
+      {state?.created && (
+        <div className="sm:col-span-2 lg:col-span-4 space-y-2 rounded-xl bg-[#ede9fe] p-4">
+          <p className="text-sm text-[#3b0764]">
+            ✅ Cupón <strong>{state.created.code}</strong> creado. Mándale este link al cliente: al abrirlo ve su
+            precio especial y el descuento se aplica solo en el carrito.
+          </p>
+          <code className="block break-all rounded bg-white px-2 py-1 text-xs select-all">{state.created.link}</code>
+          <ShareLink link={state.created.link} message={state.created.message} />
+        </div>
       )}
     </form>
   );

@@ -10,6 +10,7 @@ import { ProductGallery } from "@/components/ProductGallery";
 import { ProductDocs } from "@/components/ProductDocs";
 import { TechSheet } from "@/components/TechSheet";
 import { Terqui } from "@/components/Terqui";
+import { CouponFromLink } from "@/components/CouponFromLink";
 import { TrackView } from "@/components/TrackView";
 import { deliveryText } from "@/lib/delivery";
 import { isEnergy } from "@/lib/energy";
@@ -87,6 +88,7 @@ export default async function ProductPage({ params }: Props) {
     <div className="shell py-6 sm:py-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(productJsonLd(product, fund))} />
       <TrackView item={{ id: product.id, name: product.name, price: product.price, quantity: 1, category: product.category }} />
+      <CouponFromLink productId={product.id} price={product.price} />
       <nav aria-label="Ruta" className="mb-6 text-sm text-muted">
         <Link href="/" className="hover:text-ink">
           Inicio
