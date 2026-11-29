@@ -3,6 +3,7 @@ import Link from "next/link";
 import { EnergySteps, WireSunCard } from "@/components/energy/EnergyParts";
 import { ENERGY_INFO } from "@/lib/energy";
 import { StoreIcon, WhatsAppIcon } from "@/components/icons";
+import { ReceiptUpload } from "@/components/ReceiptUpload";
 import { Terqui } from "@/components/Terqui";
 import { TransferDetails } from "@/components/TransferDetails";
 import { whatsappLink } from "@/lib/site";
@@ -41,6 +42,11 @@ export default async function RequestSentPage({ searchParams }: Props) {
           <TransferDetails number={number} total={total} />
         </div>
         <EnergySteps done={1} className="mt-6 text-left" />
+        {total !== null && (
+          <div className="mt-6 flex justify-center">
+            <ReceiptUpload orderId={id} />
+          </div>
+        )}
         <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
           {wa && (
             <a
@@ -49,7 +55,7 @@ export default async function RequestSentPage({ searchParams }: Props) {
               rel="noopener"
               className="inline-flex items-center gap-2 rounded-full bg-cta px-5 py-3 text-sm font-bold text-white hover:bg-cta-hover"
             >
-              <WhatsAppIcon className="h-4 w-4" /> Mandar el comprobante por WhatsApp
+              <WhatsAppIcon className="h-4 w-4" /> O mándalo por WhatsApp
             </a>
           )}
           <Link href="/energia" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-pine-700 ring-1 ring-pine-700/30 hover:bg-mint-50">

@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/admin";
 import { getAdminClient } from "@/lib/supabase";
+import { listReceipts, ordersWithReceipts, type Receipt } from "@/lib/receipts";
 import type { AdminProduct, Campaign, Coupon, ExtraCost, Movement, Order, Quote } from "@/lib/types";
 
 // Estos datos son privados: cada lectura revisa primero que entró el administrador.
@@ -129,4 +130,16 @@ export async function listCoupons(): Promise<Coupon[]> {
   const { data, error } = await db().from("coupons").select("*").order("created_at", { ascending: false });
   if (error) return []; // la tabla puede no existir todavía
   return data as Coupon[];
+}
+
+// Comprobantes de transferencia que subió el cliente (carpeta privada de Supabase).
+export async function getReceipts(orderId: string): Promise<Receipt[]> {
+  await requireAdmin();
+  if (!UUID.test(orderId)) return [];
+  return listReceipts(db(), orderId);
+}
+
+export async function receiptOrderIds(): Promise<Set<string>> {
+  await requireAdmin();
+  return ordersWithReceipts(db());
 }
