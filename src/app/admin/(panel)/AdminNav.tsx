@@ -5,12 +5,16 @@ import { usePathname } from "next/navigation";
 import { ICONS } from "./icons";
 import { Icon } from "./ui";
 
-const GROUPS = [
+type NavLink = { href: string; label: string; icon: string; external?: boolean };
+
+const GROUPS: { title: string; links: NavLink[] }[] = [
   {
     title: "General",
     links: [
       { href: "/admin", label: "Inicio", icon: ICONS.inicio },
       { href: "/admin/ayuda", label: "¿Cómo hago…?", icon: ICONS.ayuda },
+      // Webmail de cPanel (casilla contacto@terc.cl). Se abre en otra pestaña.
+      { href: "https://terc.cl:2096", label: "Correo TERC ↗", icon: ICONS.correo, external: true },
     ],
   },
   {
@@ -49,6 +53,20 @@ export function AdminNav() {
             {group.title}
           </p>
           {group.links.map((link) => {
+            if (link.external) {
+              return (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="relative flex items-center gap-3 rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors text-white/65 hover:text-white hover:bg-white/[.05]"
+                >
+                  <Icon path={link.icon} className="w-[18px] h-[18px]" />
+                  {link.label}
+                </a>
+              );
+            }
             const active =
               link.href === "/admin" ? pathname === "/admin" : pathname.startsWith(link.href);
             return (
