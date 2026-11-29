@@ -84,10 +84,15 @@ export default async function HomePage() {
         title="Resumen del negocio"
         subtitle="Cómo va TERC este mes: plata disponible, ganancia, ventas y deuda."
       >
+        <div className="flex flex-wrap gap-2">
+        <Link href="/admin/ayuda" className="btn-secondary">
+          ¿Cómo hago…?
+        </Link>
         <Link href="/admin/registrar" className="btn-primary">
           <Icon path={ICONS.mas} className="w-4 h-4" />
           Registrar movimiento
         </Link>
+        </div>
       </PageHeader>
       <StoreSwitch open={open} />
 
