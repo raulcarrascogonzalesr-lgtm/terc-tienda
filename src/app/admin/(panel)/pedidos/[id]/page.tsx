@@ -8,7 +8,7 @@ import { orderNumber } from "@/lib/order-emails";
 import { formatCLP, formatDateTime, ORDER_STATUS_LABELS } from "@/lib/format";
 import { shippingLabel } from "@/lib/shipping";
 import { updateOrder } from "../../actions";
-import { getOrder } from "../../data";
+import { getOrder, getReceipts } from "../../data";
 import { PageHeader } from "../../ui";
 import type { Order } from "@/lib/types";
 import { ResendEmail } from "./ResendEmail";
@@ -56,6 +56,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const order = await getOrder(id);
   if (!order) notFound();
 
+  const receipts = await getReceipts(order.id);
   const zone = shippingLabel(order.shipping_zone);
   const paid = ["paid", "shipped", "delivered"].includes(order.status);
   const sentAt = (value?: string | null) => (value ? `enviado el ${formatDateTime(value)}` : null);
@@ -109,6 +110,38 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           )}
 
         </div>
+      )}
+
+      {receipts.length > 0 ? (
+        <div className="rounded-xl border-2 border-[#16a34a] bg-[#f0fdf4] p-4 text-sm space-y-3">
+          <h2 className="font-semibold text-[#14532d]">
+            🧾 El cliente subió {receipts.length === 1 ? "su comprobante" : `${receipts.length} comprobantes`}
+          </h2>
+          <p className="text-[#166534]">
+            Ábrelo y compáralo con el banco. Marca <strong>Pagado</strong> solo cuando veas la plata en la cuenta: una foto se
+            puede falsificar.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {receipts.map((r, i) =>
+              r.isPdf ? (
+                <a key={r.name} href={r.url} target="_blank" rel="noopener" className="btn-primary">
+                  Ver comprobante {i + 1} (PDF)
+                </a>
+              ) : (
+                <a key={r.name} href={r.url} target="_blank" rel="noopener" className="block">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- link privado que vence en una hora */}
+                  <img src={r.url} alt={`Comprobante ${i + 1}`} className="h-40 w-auto rounded-lg border border-[#bbf7d0] bg-white object-contain" />
+                </a>
+              ),
+            )}
+          </div>
+        </div>
+      ) : (
+        order.status === "pending" && (
+          <p className="rounded-xl border border-dashed border-[#d6d3ca] p-3 text-sm text-[#6b716f]">
+            🧾 El cliente todavía no sube su comprobante en la página (puede que te lo mande por WhatsApp).
+          </p>
+        )
       )}
 
       <div className="grid md:grid-cols-2 gap-6">

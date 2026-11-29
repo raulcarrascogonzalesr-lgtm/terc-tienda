@@ -7,7 +7,10 @@ import { after } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { normalizeCode } from "@/lib/coupons";
 import { ORDER_STATUS_LABELS, QUOTE_STATUS_LABELS } from "@/lib/format";
-import { emailEnabled } from "@/lib/email";
+import { emailEnabled, siteUrl } from "@/lib/email";
+import { couponLink } from "@/lib/coupon-link";
+import { isEnergy } from "@/lib/energy";
+import { couponMessage } from "./cupones/message";
 import { resendOrderEmail, sendOrderEmailOnce, type EmailKind } from "@/lib/order-emails";
 import { getAdminClient } from "@/lib/supabase";
 import type { OrderStatus, QuoteStatus } from "@/lib/types";
@@ -667,7 +670,9 @@ function randomCouponCode(): string {
   return `TERC-${Array.from({ length: 5 }, () => letters[Math.floor(Math.random() * letters.length)]).join("")}`;
 }
 
-export async function saveCoupon(_prev: SaveResult, form: FormData): Promise<SaveResult> {
+export type CouponResult = { error?: string; created?: { code: string; link: string; message: string } } | null;
+
+export async function saveCoupon(_prev: CouponResult, form: FormData): Promise<CouponResult> {
   await requireAdmin();
   const supabase = db();
   const code = normalizeCode(form.get("code")) || randomCouponCode();
@@ -675,8 +680,15 @@ export async function saveCoupon(_prev: SaveResult, form: FormData): Promise<Sav
     return { error: "El código va sin espacios ni tildes: solo letras, números y guiones (3 a 30)" };
   }
   const productId = String(form.get("product_id") ?? "");
-  const { data: product } = await supabase.from("products").select("price").eq("id", productId).maybeSingle();
+  const { data: product } = await supabase
+    .from("products")
+    .select("price, name, slug, category")
+    .eq("id", productId)
+    .maybeSingle();
   if (!product) return { error: "Elige el equipo para el que es el cupón" };
+  if (isEnergy(product)) {
+    return { error: "Los productos de Energía se pagan por solicitud y no usan cupones: acuerda el monto con el cliente por WhatsApp." };
+  }
 
   const kind = form.get("kind") === "amount" ? "amount" : "percent";
   const value = intOrNull(form.get("value"));
@@ -701,7 +713,7 @@ export async function saveCoupon(_prev: SaveResult, form: FormData): Promise<Sav
     return { error: error.message };
   }
   revalidatePath("/admin/cupones");
-  return null;
+  return { created: { code, link: couponLink(siteUrl(), product.slug, code), message: couponMessage(product.name) } };
 }
 
 // Cupón de envío gratis por 24 horas, uno por persona (por ejemplo, para quien manda la palabra

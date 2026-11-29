@@ -97,6 +97,11 @@ export function Footer({
               </a>
             </li>
             <li>
+              <Link href="/seguimiento" className="flex items-center gap-2 hover:text-white">
+                <StoreIcon name="truck" className="w-4 h-4" /> Sigue tu pedido
+              </Link>
+            </li>
+            <li>
               <Link href="/garantia-y-devoluciones" className="flex items-center gap-2 hover:text-white">
                 <StoreIcon name="receipt" className="w-4 h-4" /> Garantía y devoluciones
               </Link>

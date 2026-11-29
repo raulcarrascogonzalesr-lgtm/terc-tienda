@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StoreIcon, WhatsAppIcon } from "@/components/icons";
+import { ReceiptUpload } from "@/components/ReceiptUpload";
 import { Terqui } from "@/components/Terqui";
 import { TransferDetails } from "@/components/TransferDetails";
 import { orderNumber } from "@/lib/order-emails";
@@ -45,6 +46,11 @@ export default async function TransferPage({ searchParams }: { searchParams: Pro
             <p className="text-sm text-muted">No encontramos el pedido. Escríbenos por WhatsApp y te ayudamos.</p>
           )}
         </div>
+        {order && (
+          <div className="mt-6 flex justify-center">
+            <ReceiptUpload orderId={order.id} />
+          </div>
+        )}
         <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
           {wa && (
             <a
@@ -53,8 +59,13 @@ export default async function TransferPage({ searchParams }: { searchParams: Pro
               rel="noopener"
               className="inline-flex items-center gap-2 rounded-full bg-cta px-5 py-3 text-sm font-bold text-white hover:bg-cta-hover"
             >
-              <WhatsAppIcon className="h-4 w-4" /> Mandar el comprobante por WhatsApp
+              <WhatsAppIcon className="h-4 w-4" /> O mándalo por WhatsApp
             </a>
+          )}
+          {order && (
+            <Link href={`/pedido/${order.id}`} className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-pine-700 ring-1 ring-pine-700/30 hover:bg-mint-50">
+              <StoreIcon name="truck" className="h-4 w-4" /> Sigue tu pedido
+            </Link>
           )}
           <Link href="/" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-pine-700 ring-1 ring-pine-700/30 hover:bg-mint-50">
             Seguir mirando <StoreIcon name="arrow" className="h-4 w-4" />

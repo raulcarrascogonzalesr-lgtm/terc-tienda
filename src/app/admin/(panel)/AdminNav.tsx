@@ -8,7 +8,10 @@ import { Icon } from "./ui";
 const GROUPS = [
   {
     title: "General",
-    links: [{ href: "/admin", label: "Inicio", icon: ICONS.inicio }],
+    links: [
+      { href: "/admin", label: "Inicio", icon: ICONS.inicio },
+      { href: "/admin/ayuda", label: "¿Cómo hago…?", icon: ICONS.ayuda },
+    ],
   },
   {
     title: "Tienda",

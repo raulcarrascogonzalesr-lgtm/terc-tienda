@@ -7,6 +7,7 @@ import { StoreIcon, WhatsAppIcon, type IconName } from "@/components/icons";
 import { Mark } from "@/components/Mark";
 import { Terqui, TerquiLoader } from "@/components/Terqui";
 import { trackBeginCheckout } from "@/lib/analytics";
+import { checkCouponCode, clearPendingCoupon, readPendingCoupon, type AppliedCoupon } from "@/lib/coupon-link";
 import { MARKETING_CONSENT_TEXT } from "@/lib/consent";
 import { deliveryShort } from "@/lib/delivery";
 import { cardPrice, formatCLP } from "@/lib/format";
@@ -45,7 +46,6 @@ const AFTER_PAYMENT: { icon: IconName; title: string; text: string }[] = [
   { icon: "check", title: "Llega a tu puerta", text: "En pocos días hábiles." },
 ];
 
-type AppliedCoupon = { code: string; productId: string | null; productName: string | null; discount: number; freeShipping?: boolean };
 
 type Step = "carrito" | "datos";
 const STEP_PARAM = "paso=datos";
@@ -78,6 +78,18 @@ export default function CartPage() {
       })
       .catch(() => {});
   }, []);
+
+  // Link de precio especial: si el cliente llegó con ?cupon=… a la ficha, el cupón se aplica solo.
+  const itemIds = items.map((i) => i.productId).join(",");
+  const energyInCart = items.some((i) => i.energy);
+  useEffect(() => {
+    if (coupon || !itemIds || energyInCart) return;
+    const code = readPendingCoupon();
+    if (!code) return;
+    checkCouponCode(code, itemIds.split(",")).then((result) => {
+      if (result.ok) setCoupon(result.coupon);
+    });
+  }, [coupon, itemIds, energyInCart]);
 
   // Fecha estimada de llegada (si algún equipo es del proveedor, manda el plazo más largo).
   // Los carritos guardados antes no saben si el equipo es del proveedor: se usa el plazo largo.
@@ -591,7 +603,14 @@ function CouponBox({
       <p className="text-sm text-pine">
         Cupón <strong>{applied.code}</strong>{" "}
         {applied.freeShipping ? "aplicado: tu envío sale gratis." : `aplicado a ${applied.productName}.`}{" "}
-        <button type="button" onClick={() => onApply(null)} className="text-muted underline">
+        <button
+          type="button"
+          onClick={() => {
+            clearPendingCoupon();
+            onApply(null);
+          }}
+          className="text-muted underline"
+        >
           Quitar
         </button>
       </p>
@@ -611,14 +630,9 @@ function CouponBox({
     setError(null);
     try {
       const email = (document.querySelector('input[name="email"]') as HTMLInputElement | null)?.value;
-      const res = await fetch("/api/cupon", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, productIds, email }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "No se pudo revisar el cupón");
-      onApply(data as AppliedCoupon);
+      const result = await checkCouponCode(code, productIds, email);
+      if (!result.ok) throw new Error(result.error);
+      onApply(result.coupon);
       setCode("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo revisar el cupón");

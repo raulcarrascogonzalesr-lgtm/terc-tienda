@@ -175,6 +175,7 @@ export function paidEmail(order: Order, info: Map<string, ItemInfo>) {
     title: `¡Gracias por tu compra${name ? `, ${escapeHtml(name)}` : ""}!`,
     intro: `Recibimos tu pago y ya estamos preparando tu pedido <strong style="color:${C.pine}">${number}</strong>.`,
     body: `${tracker(0)}
+      ${trackingButton(order)}
       ${itemsCard(order, info)}
       ${warrantyCard(months)}
       ${
@@ -189,6 +190,7 @@ export function paidEmail(order: Order, info: Map<string, ItemInfo>) {
   const text = [
     `¡Gracias por tu compra${name ? `, ${name}` : ""}!`,
     `Recibimos tu pago y ya estamos preparando tu pedido ${number}.`,
+    `Sigue tu pedido: ${trackingUrl(order)}`,
     "",
     itemsText(order),
     months ? `Garantía TERC: ${months} meses. Guarda este correo como respaldo. Cómo funciona: ${POLICY_URL}` : "",
@@ -225,6 +227,7 @@ export function shippedEmail(order: Order) {
           <div style="font-size:13px;opacity:.8">Puedes ver dónde va ${escapeHtml(where)} con este código.</div>
         </td></tr>
       </table>
+      ${trackingButton(order)}
       ${infoBox("Dirección de entrega", escapeHtml(addressOf(order)))}
       ${infoBox(
         "Cuando llegue",
@@ -238,6 +241,7 @@ export function shippedEmail(order: Order) {
     "",
     `Código de seguimiento: ${code}`,
     `Puedes ver dónde va ${where} con ese código.`,
+    `Sigue tu pedido: ${trackingUrl(order)}`,
     "",
     `Dirección de entrega: ${addressOf(order)}`,
     "",
@@ -335,6 +339,14 @@ function energyWarrantyNote(order: Order): string {
 }
 
 // Cuenta, monto y asunto para transferir (correo al cliente).
+// Link a "Sigue tu pedido" (terc.cl/pedido/<id>): estado, seguimiento y subir el comprobante.
+export function trackingUrl(order: Pick<Order, "id">): string {
+  return `${siteUrl()}/pedido/${order.id}`;
+}
+function trackingButton(order: Order, label = "Sigue tu pedido"): string {
+  return `<p style="margin:0 0 18px;text-align:center">${button(trackingUrl(order), label)}</p>`;
+}
+
 function transferBox(order: Order): string {
   const rows: [string, string][] = [["Monto", formatCLP(order.total)], ...transferRows(), ["Asunto", transferSubject(orderNumber(order.id))]];
   return infoBox(
@@ -360,8 +372,9 @@ export function requestReceivedEmail(order: Order, info: Map<string, ItemInfo>) 
     preheader: `Tu pedido ${number}: solo falta la transferencia.`,
     pose: "lupa",
     title: `¡Recibimos tu pedido${name ? `, ${escapeHtml(name)}` : ""}!`,
-    intro: `Solo falta tu transferencia de <strong style="color:${C.pine}">${formatCLP(order.total)}</strong>. Mándanos el comprobante respondiendo este correo o por WhatsApp.`,
+    intro: `Solo falta tu transferencia de <strong style="color:${C.pine}">${formatCLP(order.total)}</strong>. Cuando transfieras, sube el comprobante en tu pedido (o respóndenos este correo).`,
     body: `${transferBox(order)}
+      ${trackingButton(order, "Subir comprobante y seguir mi pedido")}
       ${itemsCard(order, info)}
       ${infoBox("Cómo sigue", escapeHtml(after))}
       ${energy ? energyWarrantyNote(order) : ""}
@@ -369,7 +382,7 @@ export function requestReceivedEmail(order: Order, info: Map<string, ItemInfo>) 
   });
   const text = [
     `¡Recibimos tu pedido${name ? `, ${name}` : ""}!`,
-    `Solo falta tu transferencia de ${formatCLP(order.total)}. Mándanos el comprobante respondiendo este correo o por WhatsApp.`,
+    `Solo falta tu transferencia de ${formatCLP(order.total)}. Sube el comprobante en tu pedido: ${trackingUrl(order)} (o respóndenos este correo).`,
     "",
     ...transferText(order),
     "",

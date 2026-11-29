@@ -22,6 +22,14 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
             Ver en la tabla de precios
           </Link>
         )}
+        {!isEnergy(product) && (
+          <Link
+            href={`/admin/cupones?producto=${product.id}`}
+            className="inline-flex items-center gap-2 rounded-md bg-[#7c3aed] px-4 py-2 text-sm font-semibold text-white hover:brightness-110"
+          >
+            🏷️ Precio especial para un cliente
+          </Link>
+        )}
       </PageHeader>
       <ProductForm product={product} />
     </section>

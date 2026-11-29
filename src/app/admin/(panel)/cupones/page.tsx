@@ -5,11 +5,17 @@ import { deleteCoupon, toggleCoupon } from "../actions";
 import { listAllProducts, listCoupons, listOrders } from "../data";
 import { Badge, Card, PageHeader, Tip } from "../ui";
 import { CouponForm } from "./CouponForm";
+import { couponMessage } from "./message";
+import { ShareLink } from "./ShareLink";
+import { couponLink } from "@/lib/coupon-link";
+import { siteUrl } from "@/lib/email";
+import { isEnergy } from "@/lib/energy";
 import { ShippingCouponForm } from "./ShippingCouponForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function CouponsPage() {
+export default async function CouponsPage({ searchParams }: { searchParams: Promise<{ producto?: string }> }) {
+  const { producto = "" } = await searchParams;
   const [coupons, products, orders] = await Promise.all([listCoupons(), listAllProducts(), listOrders(1000)]);
   const uses = usesByCode(orders);
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -19,7 +25,7 @@ export default async function CouponsPage() {
       <PageHeader
         eyebrow="Tienda"
         title="Cupones"
-        subtitle="Códigos de descuento para un equipo. El cliente lo escribe en el carrito y el descuento se aplica a una unidad de ese equipo."
+        subtitle="Precio especial para un cliente: creas el cupón y le mandas el link por WhatsApp. Al abrirlo, el descuento se aplica solo en el carrito."
       />
 
       <Tip title="¿Cómo funcionan?">
@@ -37,10 +43,11 @@ export default async function CouponsPage() {
         <ShippingCouponForm />
       </Card>
 
-      <Card title="Nuevo cupón">
+      <Card title="Nuevo cupón (precio especial para un cliente)">
         <CouponForm
+          defaultProductId={products.some((p) => p.id === producto && !isEnergy(p)) ? producto : ""}
           products={products
-            .filter((p) => p.active)
+            .filter((p) => p.active && !isEnergy(p))
             .map((p) => ({ id: p.id, name: p.name, price: formatCLP(p.price) }))}
         />
       </Card>
@@ -82,6 +89,15 @@ export default async function CouponsPage() {
                       <td className="px-5 sm:px-6 py-2">
                         <code className="bg-[#efede8] rounded px-1.5 py-0.5 font-semibold select-all">{c.code}</code>
                         {c.note && <p className="text-xs text-[#6b716f] mt-1">{c.note}</p>}
+                        {product && c.kind !== "shipping" && status.label === "Disponible" && (
+                          <div className="mt-2">
+                            <ShareLink
+                              compact
+                              link={couponLink(siteUrl(), product.slug, c.code)}
+                              message={couponMessage(product.name)}
+                            />
+                          </div>
+                        )}
                       </td>
                       <td className="p-2">{c.product_id ? (product?.name ?? "—") : "Cualquier equipo"}</td>
                       <td className="p-2 text-right whitespace-nowrap">{describeCoupon(c, formatCLP)}</td>
