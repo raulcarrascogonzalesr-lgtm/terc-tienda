@@ -58,6 +58,11 @@ export default async function RequestSentPage({ searchParams }: Props) {
               <WhatsAppIcon className="h-4 w-4" /> O mándalo por WhatsApp
             </a>
           )}
+          {total !== null && (
+            <Link href={`/pedido/${id}`} className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-pine-700 ring-1 ring-pine-700/30 hover:bg-mint-50">
+              <StoreIcon name="truck" className="h-4 w-4" /> Sigue tu pedido
+            </Link>
+          )}
           <Link href="/energia" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-pine-700 ring-1 ring-pine-700/30 hover:bg-mint-50">
             Seguir mirando <StoreIcon name="arrow" className="h-4 w-4" />
           </Link>
