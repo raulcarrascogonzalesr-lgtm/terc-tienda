@@ -12,3 +12,6 @@ alter table orders add column if not exists movement_id uuid references movement
 
 -- true = al anotarlo se eligió no mandarle correos automáticos al cliente.
 alter table orders add column if not exists emails_off boolean not null default false;
+
+-- El ProBook 445 G8 vendido por WhatsApp el 28-11-2026 ya se había pasado a pedido a mano: se marca su canal.
+update orders set channel = 'whatsapp' where id::text like 'a129363e%' and channel is null;

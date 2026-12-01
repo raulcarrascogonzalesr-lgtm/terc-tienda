@@ -14,7 +14,7 @@ import { couponMessage } from "./cupones/message";
 import { resendOrderEmail, sendOrderEmailOnce, type EmailKind } from "@/lib/order-emails";
 import { getAdminClient } from "@/lib/supabase";
 import type { Order, OrderStatus, QuoteStatus } from "@/lib/types";
-import { CHANNEL_LABELS, DAD_CARD, EXPENSE_CATEGORIES, INCOME_CATEGORIES, ORDER_CHANNELS, OTHER_OUTFLOWS, vatIn } from "./finance";
+import { CHANNEL_LABELS, DAD_CARD, EXPENSE_CATEGORIES, INCOME_CATEGORIES, ORDER_CHANNELS, OTHER_OUTFLOWS } from "./finance";
 import { normalizePhone, normalizeRut } from "@/lib/address";
 import { DOCS_BUCKET, formatDocuments, isStoredDocument, parseDocuments } from "@/lib/documents";
 import { NO_PHOTO_IMAGE } from "@/lib/photo";
@@ -47,8 +47,6 @@ export async function updateOrder(id: string, form: FormData) {
       p_payment_id: "manual",
     });
     if (error) throw error;
-    // Venta anotada a mano que se pagó después: su plata va a la Caja como "Venta fuera de la web".
-    if (order.channel && !order.movement_id) await recordManualSale(order, todayInChile());
   }
 
   const { error } = await supabase
@@ -839,42 +837,6 @@ const MANUAL_DELIVERY = {
 
 const PAY_METHODS = ["Transferencia", "Efectivo", "Tarjeta", "Mercado Pago", "Mercado Libre", "Otro"];
 
-// Anota la plata de un pedido manual en la Caja como "Venta fuera de la web" (con su boleta o
-// factura) y la une al pedido, para que se cuente una sola vez. El stock lo descuenta el pedido.
-async function recordManualSale(order: Order, date: string, docNumber?: string | null): Promise<string | null> {
-  const document = order.customer.document === "Factura" ? "factura" : "boleta";
-  const costs = order.items.map((i) => (i.unit_cost == null ? null : i.unit_cost * i.quantity));
-  const unitCost = costs.some((c) => c === null) ? null : costs.reduce<number>((a, c) => a + (c ?? 0), 0);
-  const channel = ORDER_CHANNELS[order.channel as keyof typeof ORDER_CHANNELS]?.label ?? "fuera de la web";
-  const items = order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
-  const { data, error } = await db()
-    .from("movements")
-    .insert({
-      kind: "ingreso",
-      category: "venta_directa",
-      amount: order.total,
-      date,
-      description: `Pedido #${order.id.slice(0, 8).toUpperCase()} (${channel}): ${items}`.slice(0, 300),
-      doc_type: document,
-      doc_number: docNumber ?? order.customer.doc_number ?? null,
-      supplier: order.customer.business || order.customer.name || null,
-      supplier_rut: order.customer.rut || null,
-      vat: vatIn(order.total),
-      // Con un solo equipo se guarda cuál fue (para el plan del mes); con varios, solo el costo total.
-      product_id: order.items.length === 1 ? order.items[0].product_id : null,
-      unit_cost: unitCost,
-    })
-    .select("id")
-    .single();
-  if (error) {
-    // Si falla, el pedido igual suma solo en la Caja (como un pedido web): no se pierde ni se duplica.
-    console.error("No se pudo anotar el pedido manual en la Caja", error);
-    return null;
-  }
-  await db().from("orders").update({ movement_id: data.id }).eq("id", order.id);
-  return data.id as string;
-}
-
 export type ManualOrderResult = { error: string } | null;
 
 export async function createManualOrder(_prev: ManualOrderResult, form: FormData): Promise<ManualOrderResult> {
@@ -951,7 +913,9 @@ export async function createManualOrder(_prev: ManualOrderResult, form: FormData
   if (productsError) return { error: productsError.message };
   const byId = new Map((products ?? []).map((p) => [p.id as string, p]));
 
-  // ¿La plata ya estaba en la Caja? Entonces se une a esa venta y el stock ya se descontó ahí.
+  // La venta queda como PEDIDO y suma sola en la Caja, como una compra web (Raúl, 01-12-2026).
+  // Si ya estaba anotada en la Caja como "Venta fuera de la web", se une a ese movimiento:
+  // no se suma de nuevo y el stock no baja otra vez (ya bajó ahí).
   const cash = String(form.get("cash") ?? "nueva");
   let linkedMovement: string | null = null;
   if (sold && cash !== "nueva") {
@@ -1023,7 +987,6 @@ export async function createManualOrder(_prev: ManualOrderResult, form: FormData
       // Descuenta el stock una sola vez (igual que al marcar Pagado un pedido web).
       const { error } = await supabase.rpc("mark_order_paid", { p_order_id: order.id, p_payment_id: "manual" });
       if (error) return { error: error.message };
-      await recordManualSale(order, date, docNumber);
     }
     const { error } = await supabase.from("orders").update({ status, paid_at: saleAt }).eq("id", order.id);
     if (error) return { error: error.message };

@@ -107,13 +107,13 @@ export default async function OrderPage({
           <h2 className="font-semibold">🖐️ Venta anotada a mano ({channel.label})</h2>
           {order.movement_id ? (
             <p>
-              💰 La plata está en la <Link href="/admin/finanzas" className="underline">Caja</Link> como &quot;Venta fuera de la
-              web&quot;. No la registres de nuevo: se cuenta una sola vez.
+              💰 Unido a una &quot;Venta fuera de la web&quot; que ya estaba en la{" "}
+              <Link href="/admin/finanzas" className="underline">Caja</Link>: se cuenta una sola vez, por ese movimiento.
             </p>
           ) : paid ? (
             <p>💰 Esta venta ya suma sola en la Caja. No la registres de nuevo en &quot;Registrar movimiento&quot;.</p>
           ) : (
-            <p>⏳ Cuando te pague, cámbialo a <strong>Pagado</strong>: ahí se suma a la Caja como &quot;Venta fuera de la web&quot; y baja el stock.</p>
+            <p>⏳ Cuando te pague, cámbialo a <strong>Pagado</strong>: ahí se suma sola a la Caja y baja el stock. No la anotes aparte.</p>
           )}
           {order.emails_off && <p>🔕 Se anotó sin correos automáticos (igual puedes mandar uno abajo con &quot;Reenviar&quot;).</p>}
           {order.status === "cancelled" && order.movement_id && (

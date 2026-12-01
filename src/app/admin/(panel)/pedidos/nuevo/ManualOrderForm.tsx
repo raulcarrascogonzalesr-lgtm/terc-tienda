@@ -370,8 +370,8 @@ export function ManualOrderForm({
                 <span>
                   <span className="block font-semibold text-[#14532d]">🆕 No, anótala ahora (lo normal)</span>
                   <span className="block text-[#166534]">
-                    Se suma sola a la Caja como &quot;Venta fuera de la web&quot; con su {document.toLowerCase()}, y el stock baja.
-                    No tienes que registrarla aparte.
+                    El pedido se suma solo a la Caja (igual que una compra de la web) y el stock baja.
+                    No la registres aparte en &quot;Registrar movimiento&quot;.
                   </span>
                 </span>
               </label>
@@ -465,7 +465,7 @@ export function ManualOrderForm({
             </p>
           )}
           <ul className="space-y-1 text-xs text-white/80">
-            <li>{sold ? (cash === "nueva" ? "💰 Suma a la Caja" : "🔗 Se une a la venta que ya está en la Caja") : "⏳ Suma a la Caja cuando lo marques Pagado"}</li>
+            <li>{sold ? (cash === "nueva" ? "💰 Suma sola a la Caja" : "🔗 Se une a la venta que ya está en la Caja") : "⏳ Suma a la Caja cuando lo marques Pagado"}</li>
             <li>{sold && cash === "nueva" ? "📉 Baja el stock" : "📦 El stock no cambia ahora"}</li>
             <li>{emails === "si" ? "📧 Con correos al cliente" : "🔕 Sin correos al cliente"}</li>
           </ul>

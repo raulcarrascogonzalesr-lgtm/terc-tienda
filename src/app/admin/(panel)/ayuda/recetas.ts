@@ -53,7 +53,7 @@ export const RECIPES: Recipe[] = [
       "Si ya lo habías anotado en la Caja como \"Venta fuera de la web\", elige esa venta para unirla. Si no, deja \"No, anótala ahora\".",
       "Elige si le mandamos los correos automáticos y apreta Guardar pedido.",
     ],
-    tip: "Con \"No, anótala ahora\" la venta se suma sola a la Caja con su boleta o factura y baja el stock: no la registres otra vez en Registrar movimiento.",
+    tip: "Con \"No, anótala ahora\" el pedido se suma solo a la Caja (como una compra de la web) y baja el stock: no lo registres otra vez en Registrar movimiento.",
     warn: "Si la venta ya estaba en la Caja y eliges \"No, anótala ahora\", se cuenta dos veces y el stock baja dos veces.",
     link: { href: "/admin/pedidos/nuevo", label: "Nuevo pedido manual" },
   },
