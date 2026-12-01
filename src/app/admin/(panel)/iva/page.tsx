@@ -78,8 +78,12 @@ export default async function VatPage({
   const direct = inMonth.filter((mv) => mv.category === "venta_directa");
   const docRows: DocRow[] = [
     sumDocs(
-      "Boletas de la tienda web",
-      web.map((o) => ({ total: o.total, vat: vatIn(o.total) })),
+      "Boletas de pedidos (web y manuales)",
+      web.filter((o) => o.customer.document !== "Factura").map((o) => ({ total: o.total, vat: vatIn(o.total) })),
+    ),
+    sumDocs(
+      "Facturas de pedidos",
+      web.filter((o) => o.customer.document === "Factura").map((o) => ({ total: o.total, vat: vatIn(o.total) })),
     ),
     sumDocs(
       "Boletas fuera de la web",

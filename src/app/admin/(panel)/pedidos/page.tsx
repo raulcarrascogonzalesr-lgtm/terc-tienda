@@ -4,6 +4,7 @@ import { formatCLP, formatDateTime, ORDER_STATUS_LABELS } from "@/lib/format";
 import { listOrders, receiptOrderIds } from "../data";
 import type { OrderStatus } from "@/lib/types";
 import { PageHeader } from "../ui";
+import { orderChannel } from "../finance";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +31,12 @@ export default async function OrdersPage() {
       <PageHeader
         eyebrow="Tienda"
         title="Pedidos"
-        subtitle="Las compras hechas en terc.cl y las solicitudes de Energía (se pagan por transferencia). Abre uno para cambiar su estado o agregar el seguimiento."
-      />
+        subtitle="Las compras hechas en terc.cl, las solicitudes de Energía y las ventas que anotas a mano (WhatsApp, Marketplace, en persona…). Abre uno para cambiar su estado o agregar el seguimiento."
+      >
+        <Link href="/admin/pedidos/nuevo" className="btn-primary">
+          ＋ Nuevo pedido manual
+        </Link>
+      </PageHeader>
       <div className="grid gap-3 sm:grid-cols-3">
         {summary.map(({ status, label }) => {
           const style = STATUS_STYLE[status];
@@ -53,6 +58,7 @@ export default async function OrdersPage() {
               <tr>
                 <th className="p-3">Fecha</th>
                 <th className="p-3">Cliente</th>
+                <th className="p-3">Canal</th>
                 <th className="p-3">Comuna</th>
                 <th className="p-3 text-right">Total</th>
                 <th className="p-3">Estado</th>
@@ -71,6 +77,16 @@ export default async function OrdersPage() {
                     </Link>
                   </td>
                   <td className="p-3">{o.customer.name}</td>
+                  <td className="p-3 whitespace-nowrap">
+                    {(() => {
+                      const ch = orderChannel(o);
+                      return (
+                        <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: ch.bg, color: ch.fg }}>
+                          {ch.emoji} {ch.label}
+                        </span>
+                      );
+                    })()}
+                  </td>
                   <td className="p-3">{o.customer.comuna}</td>
                   <td className="p-3 text-right whitespace-nowrap">{formatCLP(o.total)}</td>
                   <td className="p-3">

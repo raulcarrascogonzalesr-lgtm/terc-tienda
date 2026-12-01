@@ -143,3 +143,22 @@ export async function receiptOrderIds(): Promise<Set<string>> {
   await requireAdmin();
   return ordersWithReceipts(db());
 }
+
+// Ventas fuera de la web anotadas en la Caja que todavía no están unidas a un pedido
+// (para el "Nuevo pedido manual": si la plata ya está en la Caja, se une en vez de sumarla otra vez).
+export async function listLinkableSales(): Promise<Movement[]> {
+  await requireAdmin();
+  const supabase = db();
+  const [{ data: moves, error }, { data: linked }] = await Promise.all([
+    supabase
+      .from("movements")
+      .select("*")
+      .eq("category", "venta_directa")
+      .order("date", { ascending: false })
+      .limit(100),
+    supabase.from("orders").select("movement_id").not("movement_id", "is", null),
+  ]);
+  if (error) throw error;
+  const used = new Set((linked ?? []).map((o) => o.movement_id as string));
+  return (moves as Movement[]).filter((m) => !used.has(m.id));
+}

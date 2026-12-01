@@ -34,7 +34,7 @@ export const INTENTS: Record<
   },
   venta: {
     title: "Vendí fuera de la web",
-    text: "Una venta a un conocido, por WhatsApp o en persona. Igual lleva boleta o factura.",
+    text: "Solo la plata. Para que también quede el cliente en Pedidos, usa Pedidos → Nuevo pedido manual (se anota aquí solo).",
     icon: ICONS.venta,
     kind: "ingreso",
     docs: "venta",

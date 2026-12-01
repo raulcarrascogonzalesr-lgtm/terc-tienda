@@ -13,8 +13,9 @@ import { isEnergy } from "@/lib/energy";
 import { couponMessage } from "./cupones/message";
 import { resendOrderEmail, sendOrderEmailOnce, type EmailKind } from "@/lib/order-emails";
 import { getAdminClient } from "@/lib/supabase";
-import type { OrderStatus, QuoteStatus } from "@/lib/types";
-import { CHANNEL_LABELS, DAD_CARD, EXPENSE_CATEGORIES, INCOME_CATEGORIES, OTHER_OUTFLOWS } from "./finance";
+import type { Order, OrderStatus, QuoteStatus } from "@/lib/types";
+import { CHANNEL_LABELS, DAD_CARD, EXPENSE_CATEGORIES, INCOME_CATEGORIES, ORDER_CHANNELS, OTHER_OUTFLOWS } from "./finance";
+import { normalizePhone, normalizeRut } from "@/lib/address";
 import { DOCS_BUCKET, formatDocuments, isStoredDocument, parseDocuments } from "@/lib/documents";
 import { NO_PHOTO_IMAGE } from "@/lib/photo";
 
@@ -33,10 +34,11 @@ export async function updateOrder(id: string, form: FormData) {
   const supabase = db();
   const { data: current, error: readError } = await supabase
     .from("orders")
-    .select("status")
+    .select("*")
     .eq("id", id)
     .single();
   if (readError) throw readError;
+  const order = current as Order;
 
   // Un pago recibido por fuera (por ejemplo, transferencia) también descuenta stock.
   if (status === "paid" && (current.status === "pending" || current.status === "failed")) {
@@ -59,10 +61,12 @@ export async function updateOrder(id: string, form: FormData) {
     await supabase.from("orders").update({ delivered_at: new Date().toISOString() }).eq("id", id).is("delivered_at", null);
   }
 
-  // Correos al cliente: cada uno sale una sola vez por pedido.
-  if (status === "paid") after(() => sendOrderEmailOnce(id, "paid"));
-  if (status === "shipped" && tracking) after(() => sendOrderEmailOnce(id, "shipped"));
-  if (status === "delivered") after(() => sendOrderEmailOnce(id, "delivered"));
+  // Correos al cliente: cada uno sale una sola vez por pedido (nunca si se anotó "sin correos").
+  if (order.emails_off) {
+    // nada
+  } else if (status === "paid") after(() => sendOrderEmailOnce(id, "paid"));
+  else if (status === "shipped" && tracking) after(() => sendOrderEmailOnce(id, "shipped"));
+  else if (status === "delivered") after(() => sendOrderEmailOnce(id, "delivered"));
 
   revalidatePath("/admin");
   revalidatePath("/admin/pedidos");
@@ -536,6 +540,10 @@ async function changeStock(productId: string, delta: number) {
 
 export async function deleteMovement(id: string) {
   await requireAdmin();
+  // Si la venta está unida a un pedido manual, el pedido sigue vendido: el equipo NO vuelve al
+  // stock y, sin el movimiento, el pedido pasa a sumar solo en la Caja (no se pierde la venta).
+  const { data: linked } = await db().from("orders").select("id").eq("movement_id", id).limit(1);
+  const fromOrder = (linked ?? []).length > 0;
   const { data, error } = await db()
     .from("movements")
     .delete()
@@ -545,7 +553,7 @@ export async function deleteMovement(id: string) {
   if (error) throw error;
   if (data?.attachment) await db().storage.from("documentos").remove([data.attachment]);
   // Si se borra una venta fuera de la web, el equipo vuelve al stock.
-  if (data?.category === "venta_directa" && data.product_id) await changeStock(data.product_id, 1);
+  if (data?.category === "venta_directa" && data.product_id && !fromOrder) await changeStock(data.product_id, 1);
   revalidatePath("/", "layout");
 }
 
@@ -805,4 +813,198 @@ export async function updatePrice(form: FormData) {
   if (error) throw error;
   revalidatePath("/", "layout");
   redirect(`/admin/precios?sku=${data?.sku ?? ""}&ok=1#sku-${data?.sku ?? ""}`);
+}
+
+// ───────────── Pedidos manuales (ventas por fuera de la web) ─────────────
+
+function todayInChile(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+}
+
+// Mediodía de ese día en Chile, para que la venta quede en el día y el mes correctos.
+function chileNoon(date: string): string {
+  return `${date}T12:00:00-03:00`;
+}
+
+// Cómo se entregó una venta anotada a mano (va donde los pedidos web guardan la zona de envío).
+const MANUAL_DELIVERY = {
+  despacho_rm: "Despacho TERC en la RM",
+  courier: "Courier (Starken, Chilexpress, Blue…)",
+  retiro: "Retiro coordinado por WhatsApp",
+  mercadolibre: "Envío de Mercado Libre",
+  otro: "Otra forma de entrega",
+} as const;
+
+const PAY_METHODS = ["Transferencia", "Efectivo", "Tarjeta", "Mercado Pago", "Mercado Libre", "Otro"];
+
+export type ManualOrderResult = { error: string } | null;
+
+export async function createManualOrder(_prev: ManualOrderResult, form: FormData): Promise<ManualOrderResult> {
+  await requireAdmin();
+  const supabase = db();
+
+  const channel = String(form.get("channel") ?? "");
+  if (!(channel in ORDER_CHANNELS)) return { error: "Elige por dónde llegó la venta" };
+  const date = String(form.get("date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayInChile()) return { error: "La fecha de la venta no es válida" };
+  const status = String(form.get("status") ?? "") as OrderStatus;
+  if (!["pending", "paid", "shipped", "delivered"].includes(status)) return { error: "Elige en qué va el pedido" };
+  const sold = status !== "pending";
+
+  // Cliente: solo el nombre es obligatorio (por WhatsApp a veces no hay correo ni dirección).
+  const customer: Record<string, string> = {};
+  const name = text(form, "name", 120);
+  if (!name) return { error: "Falta el nombre del cliente" };
+  customer.name = name;
+  const phoneRaw = text(form, "phone", 40);
+  if (phoneRaw) {
+    const phone = normalizePhone(phoneRaw);
+    if (!phone) return { error: "El celular debe tener 9 dígitos (ej. 9 1234 5678)" };
+    customer.phone = phone;
+  }
+  const email = text(form, "email", 160)?.toLowerCase();
+  if (email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "El correo no es válido" };
+    customer.email = email;
+  }
+  const document = String(form.get("document") ?? "Boleta") === "Factura" ? "Factura" : "Boleta";
+  customer.document = document;
+  const rutRaw = text(form, "rut", 20);
+  if (rutRaw) {
+    const rut = normalizeRut(rutRaw);
+    if (!rut) return { error: "El RUT no es válido" };
+    customer.rut = rut;
+  }
+  const business = text(form, "business", 120);
+  if (business) customer.business = business;
+  if (document === "Factura" && (!customer.rut || !business)) {
+    return { error: "Para factura, anota el RUT y la razón social de la empresa" };
+  }
+  const docNumber = text(form, "doc_number", 40);
+  if (docNumber) customer.doc_number = docNumber;
+  for (const key of ["region", "comuna", "address", "note"] as const) {
+    const value = text(form, key, key === "note" ? 500 : 160);
+    if (value) customer[key] = value;
+  }
+  const pay = String(form.get("pay_method") ?? "");
+  if (PAY_METHODS.includes(pay)) customer.pay_method = pay;
+  const delivery = String(form.get("delivery") ?? "") as keyof typeof MANUAL_DELIVERY;
+  if (!(delivery in MANUAL_DELIVERY)) return { error: "Elige cómo se entrega" };
+  const courier = text(form, "courier", 60);
+  if (courier) customer.courier = courier;
+
+  // Productos del catálogo, con el precio real al que se vendió.
+  const ids = form.getAll("product_id").map(String);
+  const quantities = form.getAll("quantity").map((q) => Math.floor(Number(q)));
+  const prices = form.getAll("unit_price").map((p) => intOrNull(p));
+  const lines = ids
+    .map((id, i) => ({ id, quantity: quantities[i], price: prices[i] }))
+    .filter((l) => l.id);
+  if (lines.length === 0) return { error: "Agrega al menos un producto" };
+  if (new Set(lines.map((l) => l.id)).size !== lines.length) return { error: "Hay un producto repetido: súmalo en la cantidad" };
+  for (const l of lines) {
+    if (!Number.isFinite(l.quantity) || l.quantity < 1 || l.quantity > 999) return { error: "Revisa las cantidades" };
+    if (l.price === null || l.price < 0) return { error: "Revisa los precios (solo números)" };
+  }
+  const { data: products, error: productsError } = await supabase
+    .from("products")
+    .select("id, name, cost, stock, warranty_months, category")
+    .in("id", lines.map((l) => l.id));
+  if (productsError) return { error: productsError.message };
+  const byId = new Map((products ?? []).map((p) => [p.id as string, p]));
+
+  // La venta queda como PEDIDO y suma sola en la Caja, como una compra web (Raúl, 01-12-2026).
+  // Si ya estaba anotada en la Caja como "Venta fuera de la web", se une a ese movimiento:
+  // no se suma de nuevo y el stock no baja otra vez (ya bajó ahí).
+  const cash = String(form.get("cash") ?? "nueva");
+  let linkedMovement: string | null = null;
+  if (sold && cash !== "nueva") {
+    const { data: move } = await supabase.from("movements").select("id, category").eq("id", cash).maybeSingle();
+    if (!move || move.category !== "venta_directa") return { error: "Esa venta de la Caja no existe" };
+    const { data: taken } = await supabase.from("orders").select("id").eq("movement_id", cash).limit(1);
+    if ((taken ?? []).length > 0) return { error: "Esa venta de la Caja ya está unida a otro pedido" };
+    linkedMovement = move.id as string;
+  }
+
+  const items: Order["items"] = [];
+  for (const l of lines) {
+    const p = byId.get(l.id);
+    if (!p) return { error: "Un producto ya no existe" };
+    if (sold && !linkedMovement && p.stock < l.quantity) {
+      return { error: `No queda stock de ${p.name} (hay ${p.stock}). Súbelo en Productos o elige "ya está en la Caja".` };
+    }
+    items.push({
+      product_id: p.id,
+      name: p.name,
+      unit_price: l.price!,
+      unit_cost: p.cost,
+      quantity: l.quantity,
+      warranty_months: p.warranty_months,
+      ...(isEnergy(p) ? { energy: true } : {}),
+    });
+  }
+  const shippingCost = intOrNull(form.get("shipping_cost")) ?? 0;
+  if (shippingCost < 0) return { error: "El envío cobrado no es válido" };
+  const subtotal = items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
+  const total = subtotal + shippingCost;
+  if (total <= 0) return { error: "El total tiene que ser mayor que cero" };
+  const tracking = text(form, "tracking_code", 80);
+  const emailsOff = form.get("emails") !== "si";
+  const saleAt = chileNoon(date);
+
+  const { data: created, error: insertError } = await supabase
+    .from("orders")
+    .insert({
+      status: "pending",
+      channel,
+      emails_off: emailsOff,
+      customer,
+      items,
+      shipping_zone: MANUAL_DELIVERY[delivery],
+      shipping_cost: shippingCost,
+      subtotal,
+      total,
+      tracking_code: tracking,
+      created_at: saleAt,
+    })
+    .select("*")
+    .single();
+  if (insertError) {
+    return /channel|emails_off|movement_id/.test(insertError.message)
+      ? { error: "Falta correr supabase/pedidos-manuales.sql en Supabase (una sola vez)." }
+      : { error: insertError.message };
+  }
+  const order = created as Order;
+
+  if (sold) {
+    if (linkedMovement) {
+      const { error } = await supabase
+        .from("orders")
+        .update({ status: "paid", payment_id: "manual", paid_at: saleAt, movement_id: linkedMovement })
+        .eq("id", order.id);
+      if (error) return { error: error.message };
+    } else {
+      // Descuenta el stock una sola vez (igual que al marcar Pagado un pedido web).
+      const { error } = await supabase.rpc("mark_order_paid", { p_order_id: order.id, p_payment_id: "manual" });
+      if (error) return { error: error.message };
+    }
+    const { error } = await supabase.from("orders").update({ status, paid_at: saleAt }).eq("id", order.id);
+    if (error) return { error: error.message };
+    if (status === "delivered") {
+      await supabase.from("orders").update({ delivered_at: saleAt }).eq("id", order.id);
+    }
+  }
+
+  // Sin correos: también se marcan como "revisados" los de seguimiento (día 10 y día 30).
+  if (emailsOff) {
+    const now = new Date().toISOString();
+    await supabase.from("orders").update({ care_email_at: now, referral_email_at: now }).eq("id", order.id);
+  } else if (customer.email) {
+    const kind: EmailKind | null =
+      status === "paid" ? "paid" : status === "shipped" && tracking ? "shipped" : status === "delivered" ? "delivered" : null;
+    if (kind) after(() => sendOrderEmailOnce(order.id, kind));
+  }
+
+  revalidatePath("/", "layout");
+  redirect(`/admin/pedidos/${order.id}?nuevo=1`);
 }

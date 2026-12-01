@@ -110,6 +110,9 @@ export type Order = {
   shipping_fund?: number; // lo que trajeron los equipos para el envío (envío gratis en la RM), ya incluido en el subtotal
   shipping_quote?: number | null; // lo que cotizó el courier al pagar
   shipping_real?: number | null; // lo que realmente se le pagó al courier, si se corrigió en el panel
+  channel?: string | null; // por dónde llegó la venta (pedidos manuales); vacío = terc.cl
+  movement_id?: string | null; // venta fuera de la web en la Caja que respalda este pedido (no se cuenta dos veces)
+  emails_off?: boolean; // se anotó a mano sin correos automáticos al cliente
 };
 
 // Cupón de descuento para un equipo. Solo lo ve el panel.
