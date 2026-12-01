@@ -58,6 +58,27 @@ export const CHANNEL_LABELS = {
   otro: "Otro",
 } as const;
 
+// Por dónde llegó una venta anotada a mano en Pedidos (los pedidos de terc.cl no lo llevan).
+export const ORDER_CHANNELS = {
+  whatsapp: { label: "WhatsApp", emoji: "💬", bg: "#dcfce7", fg: "#166534" },
+  marketplace: { label: "Marketplace", emoji: "🛒", bg: "#dbeafe", fg: "#1e40af" },
+  mercadolibre: { label: "Mercado Libre", emoji: "🤝", bg: "#fef9c3", fg: "#854d0e" },
+  instagram: { label: "Instagram", emoji: "📸", bg: "#fce7f3", fg: "#9d174d" },
+  presencial: { label: "En persona", emoji: "🙋", bg: "#ffedd5", fg: "#9a3412" },
+  empresa: { label: "Empresa / cotización", emoji: "🏢", bg: "#ede9fe", fg: "#5b21b6" },
+  otro: { label: "Otro", emoji: "✳️", bg: "#f1f0ec", fg: "#3d4543" },
+} as const;
+
+export type OrderChannel = keyof typeof ORDER_CHANNELS;
+
+export const WEB_CHANNEL = { label: "terc.cl", emoji: "🌐", bg: "#e0f2f1", fg: "#115e59" };
+
+export function orderChannel(order: Pick<Order, "channel">) {
+  return order.channel && order.channel in ORDER_CHANNELS
+    ? ORDER_CHANNELS[order.channel as OrderChannel]
+    : WEB_CHANNEL;
+}
+
 // Reglas del plan de marketing: hasta 55.000 por venta está bien,
 // sobre 95.000 por venta se pierde plata.
 export const CPA_GOOD = 55_000;
@@ -139,8 +160,11 @@ export function monthLabel(month: string, short = false): string {
   return (short ? monthShort : monthName).format(date);
 }
 
+// ¿Este pedido suma como venta en los números (Caja, resultados, IVA, campañas)?
+// Un pedido manual unido a una "Venta fuera de la web" de la Caja ya se cuenta por ese
+// movimiento (con su boleta o factura): sumarlo aquí también sería contarlo dos veces.
 export function isSold(order: Order): boolean {
-  return SOLD.has(order.status);
+  return SOLD.has(order.status) && !order.movement_id;
 }
 
 // Fondo de envío de un pedido: lo que entró para el envío (lo que trajeron los equipos + lo que

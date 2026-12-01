@@ -10,6 +10,7 @@ import { shippingLabel } from "@/lib/shipping";
 import { updateOrder } from "../../actions";
 import { getOrder, getReceipts } from "../../data";
 import { PageHeader } from "../../ui";
+import { orderChannel } from "../../finance";
 import type { Order } from "@/lib/types";
 import { ResendEmail } from "./ResendEmail";
 
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
 const CUSTOMER_LABELS: Record<string, string> = {
   name: "Nombre",
   document: "Documento",
+  doc_number: "N° de documento",
+  pay_method: "Cómo pagó",
   business: "Razón social",
   rut: "RUT",
   email: "Correo",
@@ -51,8 +54,15 @@ function approvalMessage(order: Order) {
   ].join("\n");
 }
 
-export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ nuevo?: string }>;
+}) {
   const { id } = await params;
+  const { nuevo } = await searchParams;
   const order = await getOrder(id);
   if (!order) notFound();
 
@@ -67,6 +77,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   ];
 
   const request = isRequestOrder(order);
+  const manual = Boolean(order.channel);
+  const channel = orderChannel(order);
   const customerWa = (order.customer.phone ?? "").replace(/\D/g, "");
   const approveUrl = request && customerWa ? `https://wa.me/${customerWa}?text=${encodeURIComponent(approvalMessage(order))}` : null;
 
@@ -76,9 +88,41 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         ← Volver a pedidos
       </Link>
       <PageHeader
-        eyebrow={request ? "Pago por transferencia" : "Pedido"}
+        eyebrow={request ? "Pago por transferencia" : manual ? "Pedido manual" : "Pedido"}
         title={`${request ? "Solicitud" : "Pedido"} ${orderNumber(order.id)} del ${formatDateTime(order.created_at)}`}
-      />
+      >
+        <span className="rounded-full px-3 py-1 text-sm font-semibold" style={{ background: channel.bg, color: channel.fg }}>
+          {channel.emoji} {channel.label}
+        </span>
+      </PageHeader>
+
+      {nuevo && (
+        <p className="rounded-xl border-2 border-[#16a34a] bg-[#f0fdf4] p-4 text-sm font-semibold text-[#14532d]">
+          ✅ Pedido guardado. Ya aparece en Pedidos{paid ? ", en la Caja y en tus números" : ""}.
+        </p>
+      )}
+
+      {manual && (
+        <div className="rounded-xl border border-[#bae6fd] bg-[#f0f9ff] p-4 text-sm text-[#075985] space-y-1">
+          <h2 className="font-semibold">🖐️ Venta anotada a mano ({channel.label})</h2>
+          {order.movement_id ? (
+            <p>
+              💰 La plata está en la <Link href="/admin/finanzas" className="underline">Caja</Link> como &quot;Venta fuera de la
+              web&quot;. No la registres de nuevo: se cuenta una sola vez.
+            </p>
+          ) : paid ? (
+            <p>💰 Esta venta ya suma sola en la Caja. No la registres de nuevo en &quot;Registrar movimiento&quot;.</p>
+          ) : (
+            <p>⏳ Cuando te pague, cámbialo a <strong>Pagado</strong>: ahí se suma a la Caja como &quot;Venta fuera de la web&quot; y baja el stock.</p>
+          )}
+          {order.emails_off && <p>🔕 Se anotó sin correos automáticos (igual puedes mandar uno abajo con &quot;Reenviar&quot;).</p>}
+          {order.status === "cancelled" && order.movement_id && (
+            <p className="font-semibold text-[#b91c1c]">
+              Ojo: el pedido está cancelado pero su venta sigue en la Caja. Si la venta se cayó, borra ese movimiento en la Caja (el pedido no se cuenta solo).
+            </p>
+          )}
+        </div>
+      )}
 
       {request && (
         <div className={`rounded-xl border p-4 text-sm space-y-3 ${order.status === "pending" ? "border-[#b3a26a] bg-[#fbf8ee]" : "border-[#e4e2dc] bg-white"}`}>
